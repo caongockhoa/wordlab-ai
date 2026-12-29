@@ -1,0 +1,123 @@
+Index
+ · HTML
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WordLab</title>
+<style>
+:root{--bg:#050507;--panel:#0f1016;--line:#262938;--text:#e9ecf5;--mute:#8b91a7;--a:#b4ff39;--b:#38e1ff}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg) radial-gradient(60% 40% at 50% 0,#12303a,transparent);color:var(--text);font-family:system-ui,sans-serif;line-height:1.5}
+nav,section,header,footer{max-width:900px;margin:auto;padding:16px 20px}
+nav{display:flex;gap:18px;flex-wrap:wrap}
+nav b{margin-right:auto;color:var(--a)}
+a{color:var(--text);text-decoration:none}a:hover{color:var(--b)}
+header{text-align:center;padding-block:56px}
+h1{font-size:clamp(2.4rem,9vw,5rem);line-height:1.05;margin:0;background:linear-gradient(90deg,var(--a),var(--b));-webkit-background-clip:text;background-clip:text;color:transparent}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+.card,.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
+.card:hover{border-color:var(--a);box-shadow:0 0 24px #b4ff3933}
+.panel{text-align:center}
+.row{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;min-height:62px;margin:12px 0}
+button,input,textarea{font:inherit;color:var(--text);background:#171924;border:1px solid var(--line);border-radius:10px;padding:10px 16px}
+button{cursor:pointer}button:hover{border-color:var(--b)}
+button:disabled{opacity:.3}
+.tile{width:56px;height:60px;padding:0;font-size:1.7rem;font-weight:700;border-color:var(--a);box-shadow:0 0 12px #b4ff3940}
+input,textarea{width:100%;margin:6px 0}
+pre{background:#000;border:1px solid var(--line);border-radius:12px;padding:16px;overflow-x:auto;color:var(--a)}
+:focus-visible{outline:2px solid var(--b);outline-offset:2px}
+</style>
+</head>
+<body>
+<nav><b>&lt;WordLab/&gt;</b><a href="#projects">Projects</a><a href="#play">Play</a><a href="#ai">AI Lab</a><a href="#code">Code</a></nav>
+<header><h1>Learn English.<br>Level up.</h1><p>Open-source word games with a browser-based AI for primary classrooms.</p></header>
+ 
+<section id="projects"><h2>Projects</h2><div class="grid">
+<a class="card" href="#play" data-mode="build"><h3>Word Builder</h3>Arrange letters using a Vietnamese hint.</a>
+<a class="card" href="#play" data-mode="listen"><h3>Listening Challenge</h3>Hear the word, then spell it.</a>
+<a class="card" href="#ai"><h3>AI Word Lab</h3>Generate a list for any topic.</a>
+</div></section>
+ 
+<section id="play"><h2 id="title">Word Builder</h2><div class="panel">
+<div>Score <b id="score">0</b> · Streak <b id="streak">0</b> · Best <b id="best">0</b></div>
+<p id="hint"></p><div class="row" id="answer" aria-live="polite"></div><div class="row" id="letters"></div>
+<p id="msg" role="status"></p>
+<button id="say">🔊 Listen</button> <button id="undo">Undo</button> <button id="next">Next word</button>
+</div></section>
+ 
+<section id="ai"><h2>AI Word Lab</h2><div class="panel">
+<p>Runs Qwen2.5 1.5B in your browser (WebGPU). First load downloads about 1 GB. Check every meaning before class.</p>
+<input id="topic" placeholder="Topic, e.g. animals" aria-label="Topic">
+<button id="go">Generate 8 words</button><p id="status" role="status"></p>
+<textarea id="list" rows="8" placeholder="word | nghĩa tiếng Việt" aria-label="Word list"></textarea>
+<button id="use">Play these words</button> <button id="reset">Restore default words</button>
+</div></section>
+ 
+<section id="code"><h2>Code</h2>
+<pre><code>// words.js — add your own vocabulary
+const WORDS = [
+  ["cat", "con mèo"],
+  ["book", "quyển sách"]
+];</code></pre></section>
+<footer>Built with HTML, CSS, JavaScript and WebLLM.</footer>
+ 
+<script src="words.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+let words=store.get("words")||WORDS,queue=[],picked=[],word="",mode="build",done=false,score=0,streak=0,best=store.get("best")||0,engine;
+const shuffle=a=>{for(let k=a.length-1;k>0;k--){const r=Math.floor(Math.random()*(k+1));[a[k],a[r]]=[a[r],a[k]]}return a};
+const stats=()=>{$("score").textContent=score;$("streak").textContent=streak;$("best").textContent=best};
+const say=()=>{if(!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(word);u.lang="en-US";u.rate=.7;speechSynthesis.cancel();speechSynthesis.speak(u)};
+const tile=c=>{const b=document.createElement("button");b.className="tile";b.textContent=c;return b};
+function load(){
+  if(!queue.length)queue=shuffle([...words]);
+  const [w,h]=queue.pop();word=w;picked=[];done=false;
+  $("hint").textContent=mode==="build"?"Hint: "+h:"Press Listen, then spell the word.";
+  let l=shuffle([...w]);for(let n=0;n<9&&l.join("")===w;n++)l=shuffle(l);
+  $("letters").replaceChildren(...l.map(c=>{const b=tile(c);b.onclick=()=>{b.disabled=true;picked.push(b);draw()};return b}));
+  draw();
+}
+function draw(){
+  $("answer").replaceChildren(...picked.map(p=>tile(p.textContent)));
+  if(picked.length<word.length){$("msg").textContent="";return}
+  const ok=picked.map(p=>p.textContent).join("")===word;
+  $("msg").textContent=ok?"✅ Correct!":"❌ Try again.";
+  if(done)return;
+  if(ok){done=true;score++;streak++;if(streak>best){best=streak;store.set("best",best)}}else streak=0;
+  stats();
+}
+$("undo").onclick=()=>{if(!done&&picked.length){picked.pop().disabled=false;draw()}};
+$("next").onclick=load;$("say").onclick=say;
+document.querySelectorAll("[data-mode]").forEach(c=>c.onclick=()=>{mode=c.dataset.mode;$("title").textContent=c.querySelector("h3").textContent;load()});
+$("go").onclick=async()=>{
+  const topic=$("topic").value.trim(),st=$("status");
+  if(!topic){st.textContent="Enter a topic first.";return}
+  if(!navigator.gpu){st.textContent="This browser does not support WebGPU.";return}
+  $("go").disabled=true;
+  try{
+    if(!engine){
+      const {CreateMLCEngine}=await import("https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.89/+esm");
+      engine=await CreateMLCEngine("Qwen2.5-1.5B-Instruct-q4f16_1-MLC",{initProgressCallback:p=>st.textContent="Loading model: "+Math.round(p.progress*100)+"%"});
+    }
+    st.textContent="Generating…";
+    const r=await engine.chat.completions.create({temperature:.4,max_tokens:300,messages:[{role:"system",content:"Vocabulary for Vietnamese primary pupils. Output exactly 8 lines: english_word | Vietnamese meaning. Single common lowercase words. No other text."},{role:"user",content:"Topic: "+topic}]});
+    $("list").value=r.choices[0].message.content.trim();st.textContent="Done. Please check the meanings.";
+  }catch(e){st.textContent="Error: "+e.message}
+  $("go").disabled=false;
+};
+const apply=w=>{words=w;queue=[];load();$("play").scrollIntoView()};
+$("use").onclick=()=>{
+  const w=$("list").value.split("\n").map(l=>l.split("|").map(s=>s.trim())).filter(p=>p.length===2&&/^[a-z]{2,10}$/i.test(p[0])&&p[1]).map(p=>[p[0].toLowerCase(),p[1]]);
+  if(!w.length){$("status").textContent="No valid words. Use: word | meaning";return}
+  store.set("words",w);apply(w);
+};
+$("reset").onclick=()=>{store.set("words",null);apply(WORDS)};
+stats();load();
+</script>
+</body>
+</html>
+ 
